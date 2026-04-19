@@ -229,6 +229,22 @@
     @keyframes blink{0%,100%{opacity:1}50%{opacity:0.25}}
     .blk{animation:blink 1s infinite}
     .toast{position:fixed;bottom:22px;right:22px;z-index:9999;background:var(--t1);color:var(--bg);padding:8px 14px;border-radius:var(--r);font-size:12px;font-weight:600;animation:fu 0.2s ease both;pointer-events:none}
+
+    /* Recording Cards */
+    .rec-card{border:1px solid var(--border);border-radius:var(--rl);padding:12px;margin-bottom:2px;background:rgba(255,255,255,0.02);transition:all 0.15s}
+    .rec-card:hover{border-color:var(--border-h);background:rgba(255,255,255,0.05)}
+    .rec-header{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+    .rec-status{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+    .rec-status.pass{background:var(--green)}.rec-status.fail{background:var(--red)}
+    .rec-title{font-size:12px;font-weight:500;color:var(--t1);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .rec-meta{font-size:10px;color:var(--t3);display:flex;gap:8px;margin-bottom:4px}
+    .rec-meta-item{display:flex;align-items:center;gap:4px}
+    .rec-badge{display:inline-block;padding:1px 6px;border-radius:3px;font-size:9px;font-weight:600;background:rgba(91,110,245,0.12);color:var(--accent-h)}
+    .rec-badge.pass{background:rgba(34,197,94,0.12);color:var(--green)}.rec-badge.fail{background:rgba(239,68,68,0.12);color:var(--red)}
+    .rec-actions{display:flex;gap:4px}
+    .rec-btn{padding:3px 8px;border-radius:3px;font-size:9px;background:rgba(91,110,245,0.12);color:var(--accent-h);border:none;cursor:pointer;transition:all 0.15s}
+    .rec-btn:hover{background:rgba(91,110,245,0.2);color:var(--accent-h)}
+    .rec-empty{text-align:center;padding:32px 0;color:var(--t3);font-size:11px}
   </style>
 </head>
 <body>
@@ -325,6 +341,7 @@
     <button class="tab" data-tab="failed" onclick="switchTab('failed')">Failed</button>
     <button class="tab" data-tab="skipped" onclick="switchTab('skipped')">Skipped</button>
     <button class="tab" data-tab="healed" onclick="switchTab('healed')">Healed</button>
+    <button class="tab" data-tab="recordings" onclick="switchTab('recordings')">Recordings</button>
   </div>
   <div id="dcontent"></div>
 </div>
@@ -532,7 +549,18 @@ function buildDrawerContent(data){
   const rb=document.getElementById('rbar-wrap');
   if(s.total>1){rb.style.display='block';const f=document.getElementById('rbar-fill');f.style.width=pct+'%';f.style.background=pct===100?'var(--green)':pct>=50?'var(--amber)':'var(--red)'}
   const counts={all:scens.length,passed:scens.filter(r=>r.result?.status==='success'&&!r.healCount).length,failed:scens.filter(r=>r.result?.status==='failed').length,skipped:scens.filter(r=>r.result?.status==='skipped').length,healed:scens.filter(r=>r.healCount>0).length};
-  document.querySelectorAll('.tab').forEach(b=>{const t=b.dataset.tab;const n=counts[t]??0;b.textContent=t.charAt(0).toUpperCase()+t.slice(1)+(n>0?` (${n})`:'')}); 
+  
+  // Load recording count for the tab label
+  fetch('/api/recordings').then(r=>r.json()).then(d=>{
+    const recCount=(d.recordings||[]).length;
+    document.querySelectorAll('.tab').forEach(b=>{
+      const t=b.dataset.tab;
+      if(t==='recordings'){b.textContent='Recordings'+(recCount>0?` (${recCount})`:'')}
+      else{const n=counts[t]??0;b.textContent=t.charAt(0).toUpperCase()+t.slice(1)+(n>0?` (${n})`:'')}
+    });
+  }).catch(()=>{
+    document.querySelectorAll('.tab').forEach(b=>{const t=b.dataset.tab;if(t!=='recordings'){const n=counts[t]??0;b.textContent=t.charAt(0).toUpperCase()+t.slice(1)+(n>0?` (${n})`:'')}});
+  });
   renderDrawerTab('all');
 }
 function renderDrawerTab(tab){
@@ -607,7 +635,44 @@ function buildBlock({scenario,result,healCount=0,healMeta=null}){
   return block;
 }
 
-function switchTab(tab){renderDrawerTab(tab)}
+function switchTab(tab){
+  if(tab==='recordings')renderRecordingsTab();
+  else renderDrawerTab(tab)
+}
+async function renderRecordingsTab(){
+  currentTab='recordings';
+  document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab==='recordings'));
+  const content=document.getElementById('dcontent');content.innerHTML='<div style="text-align:center;padding:24px"><div class="spin" style="width:16px;height:16px;border:2px solid rgba(91,110,245,0.2);border-top-color:var(--accent);border-radius:50%;margin:0 auto;"></div></div>';
+  try{
+    const res=await fetch('/api/recordings');
+    const data=await res.json();
+    const recordings=data.recordings||[];
+    if(!recordings.length){content.innerHTML='<div class="rec-empty">No recordings found. Run a test to record it.</div>';return}
+    content.innerHTML='';
+    recordings.forEach(rec=>{
+      const card=document.createElement('div');card.className='rec-card';
+      const statusClass=rec.status==='success'?'pass':'fail';
+      const duration=Math.round(rec.duration/1000);
+      const ts=new Date(rec.timestamp).toLocaleString();
+      card.innerHTML=`<div class="rec-header"><div class="rec-status ${statusClass}"></div><span class="rec-title">${esc(rec.title)}</span></div><div class="rec-meta"><span class="rec-meta-item"><span style="color:var(--t3)">Module:</span><span>${esc(rec.module)}</span></span><span class="rec-meta-item"><span style="color:var(--t3)">Scenario:</span><span>${esc(rec.scenario)}</span></span></div><div class="rec-meta"><span class="rec-badge ${statusClass}">${rec.status==='success'?'✓ Passed':'✗ Failed'}</span><span style="font-size:10px;color:var(--t3)">${duration}s • ${ts}</span></div><div class="rec-actions"><button class="rec-btn" onclick="playRecording('${rec.id}','${esc(rec.title)}')">▶ Play</button><button class="rec-btn" onclick="deleteRecording('${rec.id}')">Delete</button></div>`;
+      content.appendChild(card);
+    });
+  }catch(err){content.innerHTML=`<div class="rec-empty">Error loading recordings: ${esc(err.message)}</div>`}
+}
+function playRecording(recordingId,title){
+  const videoUrl=`/api/recordings/video/${recordingId}`;
+  const modal=document.createElement('div');
+  modal.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.8);display:flex;align-items:center;justify-content:center;padding:20px;';
+  modal.innerHTML=`<div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;max-width:800px;width:100%;max-height:90vh;overflow:hidden;display:flex;flex-direction:column;"><div style="display:flex;align-items:center;justify-content:space-between;padding:16px;border-bottom:1px solid var(--border);"><span style="font-size:13px;font-weight:600;color:var(--t1)">${esc(title)}</span><button onclick="this.parentElement.parentElement.parentElement.remove()" style="background:none;border:none;color:var(--t3);font-size:20px;cursor:pointer;padding:0">✕</button></div><div style="flex:1;overflow:hidden;background:#000"><video style="width:100%;height:100%;object-fit:contain" controls autoplay><source src="${videoUrl}" type="video/webm"></video></div></div>`;
+  document.body.appendChild(modal);
+}
+async function deleteRecording(recordingId){
+  if(!confirm('Delete this recording?'))return;
+  try{
+    const res=await fetch(`/api/recordings/${recordingId}`,{method:'DELETE'});
+    if(res.ok){renderRecordingsTab();toast('Recording deleted')}
+  }catch(err){toast('Error deleting recording')}
+}
 function openDrawer(tab='all'){if(!allScenarioData.length)return;renderDrawerTab(tab);document.getElementById('dbackdrop').style.display='block';document.getElementById('drawer').classList.add('open');drawerOpen=true}
 function closeDrawer(){document.getElementById('drawer').classList.remove('open');document.getElementById('dbackdrop').style.display='none';drawerOpen=false}
 

@@ -1,0 +1,159 @@
+{
+  "recordings": [
+    {
+      "id": "1776599118502",
+      "title": "projects - cancel_modal",
+      "module": "projects",
+      "scenario": "cancel_modal",
+      "filename": "projects_cancel_modal_2026-04-19T11-45-13.webm",
+      "status": "success",
+      "timestamp": "2026-04-19T11:45:18.502Z",
+      "duration": 4571,
+      "steps": [
+        {
+          "action": "navigate",
+          "value": "http://localhost:4000/testapp"
+        },
+        {
+          "action": "type",
+          "selector": "#username",
+          "value": "admin"
+        },
+        {
+          "action": "type",
+          "selector": "#password",
+          "value": "admin"
+        },
+        {
+          "action": "click",
+          "selector": "#submit-btn"
+        },
+        {
+          "action": "waitForNavigation"
+        },
+        {
+          "action": "navigate",
+          "value": "http://localhost:4000/projects"
+        },
+        {
+          "action": "click",
+          "selector": "#new-project-btn"
+        },
+        {
+          "action": "click",
+          "selector": "#cancel-btn"
+        },
+        {
+          "action": "expect",
+          "selector": "#new-project-btn"
+        }
+      ],
+      "error": null
+    },
+    {
+      "id": "1776598834179",
+      "title": "projects - cancel_modal",
+      "module": "projects",
+      "scenario": "cancel_modal",
+      "filename": "projects_cancel_modal_2026-04-19T11-40-29.webm",
+      "status": "success",
+      "timestamp": "2026-04-19T11:40:34.180Z",
+      "duration": 4548,
+      "steps": [
+        {
+          "action": "navigate",
+          "value": "http://localhost:4000/testapp"
+        },
+        {
+          "action": "type",
+          "selector": "#username",
+          "value": "admin"
+        },
+        {
+          "action": "type",
+          "selector": "#password",
+          "value": "admin"
+        },
+        {
+          "action": "click",
+          "selector": "#submit-btn"
+        },
+        {
+          "action": "waitForNavigation"
+        },
+        {
+          "action": "navigate",
+          "value": "http://localhost:4000/projects"
+        },
+        {
+          "action": "click",
+          "selector": "#new-project-btn"
+        },
+        {
+          "action": "click",
+          "selector": "#cancel-btn"
+        },
+        {
+          "action": "expect",
+          "selector": "#new-project-btn"
+        }
+      ],
+      "error": null
+    },
+    {
+      "id": "1776598828033",
+      "title": "projects - create_project",
+      "module": "projects",
+      "scenario": "create_project",
+      "filename": "projects_create_project_2026-04-19T11-40-23.webm",
+      "status": "success",
+      "timestamp": "2026-04-19T11:40:28.033Z",
+      "duration": 4551,
+      "steps": [
+        {
+          "action": "navigate",
+          "value": "http://localhost:4000/testapp"
+        },
+        {
+          "action": "type",
+          "selector": "#username",
+          "value": "admin"
+        },
+        {
+          "action": "type",
+          "selector": "#password",
+          "value": "admin"
+        },
+        {
+          "action": "click",
+          "selector": "#submit-btn"
+        },
+        {
+          "action": "waitForNavigation"
+        },
+        {
+          "action": "navigate",
+          "value": "http://localhost:4000/projects"
+        },
+        {
+          "action": "click",
+          "selector": "#new-project-btn"
+        },
+        {
+          "action": "type",
+          "selector": "#project-name-input",
+          "value": "Delta"
+        },
+        {
+          "action": "click",
+          "selector": "#create-project-btn"
+        },
+        {
+          "action": "expect",
+          "selector": "#success-msg"
+        }
+      ],
+      "error": null
+    }
+  ]
+}

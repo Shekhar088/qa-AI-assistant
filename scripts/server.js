@@ -18,6 +18,7 @@ import { STATE, outOfScopeResponse } from './classifier.js';
 import { gatherContext } from './context-gatherer.js';
 import { generate as llmGenerate } from './llm.js';
 import { IDENTITY_ANCHOR } from './guard.js';
+import { saveRecording, getAllRecordings, getRecordingStats, getRecordingsByModule, getRecordingPath, deleteRecording } from './recording-manager.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, '..');
@@ -44,6 +45,41 @@ app.get('/testapp', (req, res) => res.sendFile(path.join(ROOT, 'public', 'testap
 app.get('/dashboard', (req, res) => res.sendFile(path.join(ROOT, 'public', 'dashboard.html')));
 app.get('/projects',  (req, res) => res.sendFile(path.join(ROOT, 'public', 'projects.html')));
 app.get('/profile',   (req, res) => res.sendFile(path.join(ROOT, 'public', 'profile.html')));
+
+// ── Recording API endpoints ────────────────────────────────────────────────────
+app.get('/api/recordings', (req, res) => {
+  const recordings = getAllRecordings();
+  res.json({ recordings });
+});
+
+app.get('/api/recordings/stats', (req, res) => {
+  const stats = getRecordingStats();
+  res.json(stats);
+});
+
+app.get('/api/recordings/module/:module', (req, res) => {
+  const recordings = getRecordingsByModule(req.params.module);
+  res.json({ recordings });
+});
+
+app.get('/api/recordings/video/:id', (req, res) => {
+  const recordings = getAllRecordings();
+  const recording = recordings.find(r => r.id === req.params.id);
+  if (!recording) return res.status(404).json({ error: 'Recording not found' });
+  
+  const videoPath = getRecordingPath(recording.filename);
+  res.setHeader('Content-Type', 'video/webm');
+  res.sendFile(videoPath);
+});
+
+app.delete('/api/recordings/:id', (req, res) => {
+  const success = deleteRecording(req.params.id);
+  if (success) {
+    res.json({ success: true, message: 'Recording deleted' });
+  } else {
+    res.status(404).json({ error: 'Recording not found' });
+  }
+});
 
 // ── Core helpers ───────────────────────────────────────────────────────────────
 function send(ws, type, data) {
@@ -225,11 +261,28 @@ async function executePlan(ws, plan, scenario, userInput, baseUrl, browser) {
   sendState(ws, STATE.EXECUTING);
   phase(ws, '── Executing steps ──');
 
+  // Generate unique filename for recording
+  const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, -5);
+  const recordingFilename = `${plan.module}_${plan.scenario}_${timestamp}.webm`;
+
   let result = await runSteps(finalPlan.steps, {
     browser, baseUrl,
     onStep: (index, step, status) => send(ws, 'step', { index, status }),
     onLog:  (text, level) => log(ws, text, level),
+    recordingOptions: {
+      enabled: true,
+      filename: recordingFilename,
+    },
   });
+
+  // Store recording info for later (save only if test succeeds)
+  let recordingInfo = {
+    filename: result.recordingFile,
+    title: `${plan.module} - ${plan.scenario}`,
+    module: plan.module,
+    scenario: plan.scenario,
+    steps: finalPlan.steps,
+  };
 
   let healCount = 0;
   let healMeta = null;
@@ -309,6 +362,23 @@ async function executePlan(ws, plan, scenario, userInput, baseUrl, browser) {
     phase(ws, '── Saving to memory ──');
     saveToMemory(finalPlan);
     log(ws, `Cached: "${finalPlan.module}__${finalPlan.scenario}"`, 'success');
+  }
+
+  // Save recording only if test succeeded (after any healing attempts)
+  if (result.status === 'success' && recordingInfo.filename) {
+    const recordingData = {
+      title: recordingInfo.title,
+      module: recordingInfo.module,
+      scenario: recordingInfo.scenario,
+      filename: recordingInfo.filename,
+      status: result.status,
+      duration: result.duration,
+      steps: recordingInfo.steps,
+      error: null,
+    };
+    const savedRecording = saveRecording(recordingData);
+    log(ws, `Recording saved: ${savedRecording.id}`, 'success');
+    send(ws, 'recording_saved', savedRecording);
   }
 
   return { result, healCount, healMeta };
